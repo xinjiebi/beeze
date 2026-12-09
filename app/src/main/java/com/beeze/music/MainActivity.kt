@@ -98,6 +98,9 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // MIUI 偶发在 super.onCreate 后首次创建 DecorView 时找不到 content 容器；
+        // 提前初始化，后续 setContent 直接复用，避免冷启动闪退。
+        window.decorView
         super.onCreate(savedInstanceState)
         val app = application as BeezeApplication
         val adsManager = app.adsManager
@@ -145,9 +148,7 @@ class MainActivity : ComponentActivity() {
                 .components { add(SongArtworkFetcher.Factory(this@MainActivity)) }
                 .build()
         )
-        // 透明沉浸式：只操作 window 属性，不访问 decorView。
-        // 小米/红米机型杀进程后冷启动时，onCreate 早期创建 decor 会抛
-        // "Window couldn't find content container view"，故不用 enableEdgeToEdge()；
+        // DecorView 已在 super.onCreate 前初始化；这里只设置沉浸式 Window 属性，
         // 深浅色图标由 BeezeApp 的 DisposableEffect 在首帧设置。
         WindowCompat.setDecorFitsSystemWindows(window, false)
         // 部分 ROM（如 MIUI）即使导航栏透明也会强制绘制白色手势条底板，需显式关闭对比度衬底
