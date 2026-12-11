@@ -1,5 +1,6 @@
 package com.beeze.music.player
 
+import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -112,6 +113,12 @@ class PlaybackService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
         mediaSession
+
+    /** 用户从最近任务清除应用时同时停止播放；按 Home 的后台播放不受影响。 */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        mediaSession?.player?.stop()
+        super.onTaskRemoved(rootIntent)
+    }
 
     /** 音频输出管线的瞬态错误：设备音效引擎/路由切换触发，重试一般即可恢复 */
     private fun isTransientAudioError(error: PlaybackException): Boolean = when (error.errorCode) {

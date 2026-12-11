@@ -21,8 +21,8 @@ android {
         applicationId = "com.beeze.music"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.0.5"
+        versionCode = 8
+        versionName = "1.0.7"
         manifestPlaceholders["admobAppId"] = "ca-app-pub-8834917625965765~1911816538"
         buildConfigField("String", "ADMOB_BANNER_UNIT_ID", "\"ca-app-pub-8834917625965765/7387504490\"")
         buildConfigField("String", "ADMOB_APP_OPEN_UNIT_ID", "\"ca-app-pub-8834917625965765/7779541681\"")
@@ -78,6 +78,7 @@ dependencies {
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)
+    implementation(libs.fragment)
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.media3.exoplayer)

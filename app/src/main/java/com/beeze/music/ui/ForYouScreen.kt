@@ -174,6 +174,7 @@ private fun CardsRow(
     onShuffle: () -> Unit,
 ) {
     val scrollState = rememberScrollState()
+    val onlyLikedAndShuffle = lyricSongs.isEmpty() && mostPlayedSongs.isEmpty()
     LaunchedEffect(isActivePage) {
         if (!isActivePage) scrollState.scrollTo(0)
     }
@@ -202,7 +203,7 @@ private fun CardsRow(
             )
         }
         EntryCard(
-            width = 128.dp,
+            width = if (lyricSongs.isEmpty()) 183.dp else 128.dp,
             gradient = listOf(BeezeColors.LikedCardStart, BeezeColors.LikedCardEnd),
             gradientStart = Offset.Zero, // 55deg：左上品红 → 右下黄
             gradientEnd = Offset(1f, 1f),
@@ -213,7 +214,7 @@ private fun CardsRow(
             defaultCover = { LikedDefaultCover() },
         )
         EntryCard(
-            width = 128.dp,
+            width = if (onlyLikedAndShuffle) 183.dp else 128.dp,
             gradient = listOf(BeezeColors.ShuffleCardStart, BeezeColors.ShuffleCardEnd),
             gradientStart = Offset.Zero, // 52deg：左上紫 → 右下蓝
             gradientEnd = Offset(1f, 1f),
