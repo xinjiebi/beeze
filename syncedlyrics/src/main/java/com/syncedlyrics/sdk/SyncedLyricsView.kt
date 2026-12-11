@@ -28,6 +28,16 @@ class SyncedLyricsView @JvmOverloads constructor(context: Context, attrs: Attrib
     private val meshColumns = 14
     private val meshRows = 14
     private val meshPoints = FloatArray((meshColumns + 1) * (meshRows + 1) * 2)
+    private data class Particle(val x: Float, val y: Float, val speed: Float, val phase: Float, val size: Float)
+    private val particles = Array(64) { i ->
+        Particle(
+            x = ((i * 47) % 97) / 100f,
+            y = .12f + ((i * 71) % 76) / 100f,
+            speed = .45f + (i % 7) * .075f,
+            phase = i * 1.731f,
+            size = when { i % 11 == 0 -> 3.6f; i % 4 == 0 -> 2.2f; else -> .7f + (i % 3) * .3f }
+        )
+    }
     private var cover: Bitmap? = BitmapFactory.decodeResource(resources, R.drawable.synced_lyrics_default_cover)
     private var songCover: Bitmap? = null
     private var emptyCoverPlaceholder: Bitmap? = null
@@ -119,6 +129,10 @@ class SyncedLyricsView @JvmOverloads constructor(context: Context, attrs: Attrib
     var inactiveColor = Color.argb(100, 255, 255, 255)
         set(value) { field = value; invalidate() }
     var translationColor = Color.argb(150, 255, 255, 255)
+        set(value) { field = value; invalidate() }
+    var lineHighlightEnabled = false
+        set(value) { field = value; invalidate() }
+    var particleMode = ParticleMode.SUBTLE
         set(value) { field = value; invalidate() }
     var textSizeSp = 27f
         set(value) { require(value > 0f && value.isFinite()); field = value; dirty = true; invalidate() }
@@ -365,9 +379,10 @@ class SyncedLyricsView @JvmOverloads constructor(context: Context, attrs: Attrib
         val backgroundTime = backgroundElapsedMs + if (playing) (now - backgroundStartedMs).coerceAtLeast(0) else 0L
         if (coverBackgroundEnabled) drawBackground(canvas, backgroundTime)
         if (rows.isEmpty()) {
+            drawParticles(canvas, backgroundTime, -1)
             drawEmptyLyricsCover(canvas, backgroundTime)
             val hasForeground = emptyLyricsCoverEnabled
-            if (playing && isShown && windowVisibility == VISIBLE && (hasForeground || coverBackgroundEnabled && backgroundStyle == BackgroundStyle.LIQUID)) postInvalidateOnAnimation()
+            if (playing && isShown && windowVisibility == VISIBLE && (hasForeground || particleMode != ParticleMode.OFF || coverBackgroundEnabled && backgroundStyle == BackgroundStyle.LIQUID)) postInvalidateOnAnimation()
             return
         }
         var lo = 0; var hi = rows.lastIndex; var current = -1
@@ -388,6 +403,7 @@ class SyncedLyricsView @JvmOverloads constructor(context: Context, attrs: Attrib
         // Keep the artwork full-screen while moving lyric compositions into the upper portion.
         canvas.translate(0f, -height * if (width > height) .07f else .14f)
         drawAtmosphere(canvas, current, time)
+        drawParticles(canvas, time, current)
         when (lyricStyle) {
             LyricStyle.CLASSIC -> drawClassic(canvas, current, time)
             LyricStyle.PARTITA -> drawPartita(canvas, current, time)
@@ -424,6 +440,36 @@ class SyncedLyricsView @JvmOverloads constructor(context: Context, attrs: Attrib
             val alpha = (30 + 35 * (.5 + .5 * sin(phase))).toInt()
             paint.color = Color.argb(alpha, Color.red(activeColor), Color.green(activeColor), Color.blue(activeColor))
             c.drawCircle(x, y, dp(if (i % 3 == 0) 1.7f else .8f), paint)
+        }
+    }
+    private fun drawParticles(c: Canvas, time: Long, current: Int) {
+        val count = particleMode.count
+        if (count == 0 || width <= 0 || height <= 0) return
+        val seconds = time / 1000f
+        val accentRed = Color.red(activeColor)
+        val accentGreen = Color.green(activeColor)
+        val accentBlue = Color.blue(activeColor)
+        paint.shader = null
+        paint.style = Paint.Style.FILL
+        for (i in 0 until count) {
+            val particle = particles[i]
+            val phase = seconds * particle.speed + particle.phase
+            val x = width * (particle.x + .035f * sin(phase * .73f + particle.phase) + .012f * sin(phase * 1.37f))
+            val travel = (seconds * (.012f + particle.speed * .012f) + particle.y) % 1f
+            val y = height * (1f - travel + .025f * cos(phase * .61f + particle.phase * .7f))
+            val pulse = .55f + .45f * sin(phase * 1.4f + current * .37f)
+            val edgeFade = (min(travel, 1f - travel) * 8f).coerceIn(0f, 1f)
+            val intensity = if (particleMode == ParticleMode.IMMERSIVE) 1f else .72f
+            val alpha = ((42f + 100f * pulse) * intensity * edgeFade).toInt().coerceIn(0, 180)
+            val radius = dp(particle.size) * (.85f + .3f * pulse)
+            if (particle.size >= 1.5f) {
+                paint.color = Color.argb(alpha / 9, accentRed, accentGreen, accentBlue)
+                c.drawCircle(x, y, radius * 3.4f, paint)
+                paint.color = Color.argb(alpha / 5, accentRed, accentGreen, accentBlue)
+                c.drawCircle(x, y, radius * 2.1f, paint)
+            }
+            paint.color = Color.argb(alpha, accentRed, accentGreen, accentBlue)
+            c.drawCircle(x, y, radius, paint)
         }
     }
     private fun drawBackground(c: Canvas, motionTimeMs: Long) {
@@ -497,10 +543,15 @@ class SyncedLyricsView @JvmOverloads constructor(context: Context, attrs: Attrib
             LyricStyle.TILT, LyricStyle.PENDOLO -> Color.WHITE
             else -> inactiveColor
         }
+        if (lineHighlightEnabled) {
+            textPaint.color = if (lyricStyle == LyricStyle.CAPPELLA) readableBubbleColor(activeColor) else activeColor
+            row.layout.draw(c)
+            return
+        }
         row.layout.draw(c)
         val highlight = if (lyricStyle == LyricStyle.CAPPELLA) readableBubbleColor(activeColor) else activeColor
         val line = row.line
-        if (lyricStyle == LyricStyle.PENDOLO || lyricStyle == LyricStyle.TILT || lyricStyle == LyricStyle.DIORAMA) {
+        if (lyricStyle == LyricStyle.PENDOLO || lyricStyle == LyricStyle.TILT || lyricStyle == LyricStyle.DIORAMA || lyricStyle == LyricStyle.CAPPELLA) {
             if (line.words.isEmpty()) {
                 if (lyricStyle == LyricStyle.DIORAMA && line.text.codePoints().anyMatch { Character.UnicodeScript.of(it) == Character.UnicodeScript.LATIN }) {
                     val tokens = LyricTokens.words(line.text)
@@ -571,7 +622,8 @@ class SyncedLyricsView @JvmOverloads constructor(context: Context, attrs: Attrib
                 if (layout.getParagraphDirection(line) < 0) c.clipRect(bounds.right - revealed, bounds.top, bounds.right, bounds.bottom)
                 else c.clipRect(bounds.left, bounds.top, bounds.left + revealed, bounds.bottom)
             }
-            textPaint.color = color; textPaint.setShadowLayer(dp(4f), 0f, 0f, color)
+            textPaint.color = color
+            if (lyricStyle != LyricStyle.CAPPELLA) textPaint.setShadowLayer(dp(4f), 0f, 0f, color)
             layout.draw(c); textPaint.clearShadowLayer(); c.restore()
         }
     }
@@ -623,9 +675,9 @@ class SyncedLyricsView @JvmOverloads constructor(context: Context, attrs: Attrib
                 val w = token.width
                 val fallback = (overall * tokens.size - tokenIndex).coerceIn(0f, 1f)
                 val timed = token.timing
-                val singing = if (timed == null) fallback else if (timed.last <= timed.first) { if (time >= timed.first) 1f else 0f } else ((time - timed.first).toDouble() / (timed.last - timed.first)).toFloat().coerceIn(0f, 1f)
+                val singing = if (lineHighlightEnabled) 1f else if (timed == null) fallback else if (timed.last <= timed.first) { if (time >= timed.first) 1f else 0f } else ((time - timed.first).toDouble() / (timed.last - timed.first)).toFloat().coerceIn(0f, 1f)
                 val step = (entryDuration / (tokens.size.coerceAtLeast(1) + 2)).coerceIn(25L, 55L)
-                val entrance = if (outgoing) 1f else LyricMotion.enter(time - row.line.startMs - tokenIndex * step, 220)
+                val entrance = if (outgoing || lineHighlightEnabled) 1f else LyricMotion.enter(time - row.line.startMs - tokenIndex * step, 220)
                 val alpha = (opacity * entrance).coerceIn(0f, 1f)
                 if (alpha > 0f) {
                     c.save()
@@ -633,7 +685,7 @@ class SyncedLyricsView @JvmOverloads constructor(context: Context, attrs: Attrib
                     c.translate(x, lineIndex * lineHeight + textPaint.textSize + stagger - dp(5f) * sin(singing * PI).toFloat())
                     c.rotate((((seed / 11 + tokenIndex * 5) % 7).toInt() - 3).toFloat())
                     val pop = 1f + .10f * sin(singing * PI).toFloat(); c.scale(pop, pop)
-                    val color = if (singing > .02f && singing < .98f || tokenIndex % 5 == 1) accent else Color.WHITE
+                    val color = if (lineHighlightEnabled && !outgoing || singing > .02f && singing < .98f || tokenIndex % 5 == 1) accent else Color.WHITE
                     textPaint.color = Color.argb((alpha * 255).toInt(), Color.red(color), Color.green(color), Color.blue(color))
                     if (!outgoing && singing > .02f && singing < .98f) textPaint.setShadowLayer(dp(7f), 0f, 0f, accent)
                     c.drawText(token.text, 0f, 0f, textPaint); textPaint.clearShadowLayer(); c.restore()
@@ -669,11 +721,11 @@ class SyncedLyricsView @JvmOverloads constructor(context: Context, attrs: Attrib
             var y = 0f
             tokens.forEachIndexed { i, token ->
                 val fallback = (total * tokens.size - i).coerceIn(0f, 1f)
-                val fraction = wordProgress(row.line, token.first, fallback, time)
-                val reveal = if (row.line.words.isEmpty()) (total * tokens.size - i + 1f).coerceIn(0f, 1f) else if (fraction > 0f) 1f else 0f
+                val fraction = if (lineHighlightEnabled) 1f else wordProgress(row.line, token.first, fallback, time)
+                val reveal = if (lineHighlightEnabled) 1f else if (row.line.words.isEmpty()) (total * tokens.size - i + 1f).coerceIn(0f, 1f) else if (fraction > 0f) 1f else 0f
                 if (reveal > 0f) {
                     c.save(); c.translate(0f, y)
-                    textPaint.color = if (i % 4 == 2) accent else Color.WHITE
+                    textPaint.color = if (lineHighlightEnabled || i % 4 == 2) accent else Color.WHITE
                     layouts[i].draw(c); c.restore()
                 }
                 y += layouts[i].height + spacing
@@ -696,10 +748,10 @@ class SyncedLyricsView @JvmOverloads constructor(context: Context, attrs: Attrib
         val total = progress(current, time)
         chars.forEachIndexed { i, (offset, value) ->
             val col = i / perColumn; val line = i % perColumn; val x = width / 2f + (cols - 1) * cell / 2f - col * cell; val y = originY + (line + .8f) * cell
-            val p = wordProgress(row.line, offset, (total * chars.size - i).coerceIn(0f, 1f), time)
-            val reveal = (total * chars.size - i + 1f).coerceIn(0f, 1f); if (reveal <= 0) return@forEachIndexed
+            val p = if (lineHighlightEnabled) 1f else wordProgress(row.line, offset, (total * chars.size - i).coerceIn(0f, 1f), time)
+            val reveal = if (lineHighlightEnabled) 1f else (total * chars.size - i + 1f).coerceIn(0f, 1f); if (reveal <= 0) return@forEachIndexed
             c.save(); c.translate(x, y); val scale = .85f + .15f * reveal + .08f * sin(p * PI).toFloat(); c.scale(scale, scale)
-            textPaint.color = if (i % 4 == 2) accent else Color.WHITE; c.drawText(value, 0f, 0f, textPaint); c.restore()
+            textPaint.color = if (lineHighlightEnabled || i % 4 == 2) accent else Color.WHITE; c.drawText(value, 0f, 0f, textPaint); c.restore()
         }
         paint.style = Paint.Style.STROKE; paint.strokeWidth = dp(1f); paint.color = accent
         for (col in 0 until cols) {
@@ -802,7 +854,16 @@ class SyncedLyricsView @JvmOverloads constructor(context: Context, attrs: Attrib
             c.restore()
         }
         paint.style = Paint.Style.FILL
-        for (i in min(rows.lastIndex, current + 2) downTo current) {
+        val currentRow = rows[current]
+        val currentDepth = current - camera
+        val currentScale = (1f - currentDepth * .32f).coerceIn(.30f, 1.30f)
+        val currentApproach = currentDepth.coerceIn(0f, 1f)
+        val currentDirectionY = floatArrayOf(-.08f, -.19f, .15f, -.13f, .20f, .06f)[current % 6]
+        val currentCenterY = height * (.52f + currentDirectionY * currentApproach) + sway * dp(3f) * currentApproach
+        val currentTilt = floatArrayOf(-5f, 4f, 2f, -3f, 6f, -2f)[current % 6] * currentApproach
+        val currentHalfHeight = (currentRow.layout.height * currentScale * abs(cos(Math.toRadians(currentTilt.toDouble()))) + currentRow.layout.width * currentScale * abs(sin(Math.toRadians(currentTilt.toDouble())))).toFloat() / 2f
+        for (i in min(rows.lastIndex, current + 1) downTo current) {
+            if (i != current && transition < .98f) continue
             val row = rows[i]; val depth = i - camera
             if (depth < -1.1f || depth > 2.1f) continue
             val scale = (1f - depth * .32f).coerceIn(.30f, 1.30f)
@@ -811,9 +872,23 @@ class SyncedLyricsView @JvmOverloads constructor(context: Context, attrs: Attrib
             val directionY = floatArrayOf(-.08f, -.19f, .15f, -.13f, .20f, .06f)[i % 6]
             val approach = depth.coerceAtLeast(0f).coerceAtMost(1f)
             val x = (width - row.layout.width * scale) / 2f + width * directionX * approach + sway * dp(5f) * approach
-            val y = height * (.52f + directionY * approach) - row.layout.height * scale / 2f + sway * dp(3f) * approach
+            var y = height * (.52f + directionY * approach) - row.layout.height * scale / 2f + sway * dp(3f) * approach
             val alpha = (1f - abs(depth) * .58f).coerceIn(0f, 1f)
             val tilt = floatArrayOf(-5f, 4f, 2f, -3f, 6f, -2f)[i % 6] * approach
+            if (i != current) {
+                val previewHalfHeight = (row.layout.height * scale * abs(cos(Math.toRadians(tilt.toDouble()))) + row.layout.width * scale * abs(sin(Math.toRadians(tilt.toDouble())))).toFloat() / 2f
+                val gap = dp(20f)
+                val above = currentCenterY - currentHalfHeight - gap - previewHalfHeight
+                val below = currentCenterY + currentHalfHeight + gap + previewHalfHeight
+                val upperShift = height * if (width > height) .07f else .14f
+                val visibleTop = paddingTop + upperShift
+                val visibleBottom = height - paddingBottom + upperShift
+                val aboveFits = above - previewHalfHeight >= visibleTop
+                val belowFits = below + previewHalfHeight <= visibleBottom
+                if (!aboveFits && !belowFits) continue
+                val center = if (directionY < 0f && aboveFits || !belowFits) above else below
+                y = center - row.layout.height * scale / 2f
+            }
             c.save(); c.translate(x, y); c.rotate(tilt, row.layout.width * scale / 2f, row.layout.height * scale / 2f); c.scale(scale, scale)
             if (i == current) drawTimed(c, row, i, time) else { textPaint.color = Color.argb((alpha * 200).toInt(), 255, 255, 255); row.layout.draw(c) }
             c.restore()

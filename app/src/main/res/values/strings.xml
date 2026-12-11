@@ -147,6 +147,11 @@
     <string name="lyric_effects">Lyric effects</string>
     <string name="lyric_animation">Lyric animation</string>
     <string name="background_effects">Background effects</string>
+    <string name="particle_effects">Particle effects</string>
+    <string name="particle_off">Off</string>
+    <string name="particle_subtle">Subtle</string>
+    <string name="particle_immersive">Immersive</string>
+    <string name="line_highlight">Whole-line highlight</string>
     <string name="repeat_all">Repeat all</string>
     <string name="repeat_one">Repeat one</string>
     <string name="hours">Hours</string>

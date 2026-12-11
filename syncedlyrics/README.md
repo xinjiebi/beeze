@@ -11,3 +11,17 @@
 ```
 
 当前项目提供 Android 版本，minSdk 24；正式 AAR 需要在构建环境配置好 JDK 17、Android SDK 及 Gradle 依赖后，通过 `./gradlew assembleRelease` 生成。
+
+## 粒子效果
+
+SDK 使用 Android 原生 Canvas 在歌词后方绘制漂浮粒子。粒子有大小、亮度和移动轨迹的变化，较大的粒子带柔和光晕；颜色跟随 `activeColor`。播放暂停时粒子冻结，演示应用可在设置中切换档位。
+
+```kotlin
+import com.syncedlyrics.sdk.ParticleMode
+
+view.particleMode = ParticleMode.SUBTLE // 默认：32 个粒子
+view.particleMode = ParticleMode.IMMERSIVE // 增强：64 个粒子
+view.particleMode = ParticleMode.OFF // 关闭粒子
+```
+
+粒子对象固定复用，光晕使用半透明圆形绘制。实际帧率和功耗会随设备、屏幕尺寸及背景样式变化；建议在目标设备上验证，必要时选择轻量档或关闭。

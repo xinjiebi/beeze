@@ -140,7 +140,7 @@ lyricsView.textSizeSp = 27f // 必须大于 0 且为有限数
 
 歌词样式：`CLASSIC` 经典、`PARTITA` 竖排、`CAPPELLA` 对话、`TILT` 倾斜、`DIORAMA` 纵深、`MONET` 海报、`PENDOLO` 钟摆、`STILL` 静谧。默认是 `CLASSIC`。纵深为二维透视近似。
 
-背景样式：`LIQUID` 封面流动（默认）、`MOSAIC` 圆点马赛克、`OIL` 油画。三者独立于歌词样式；流动背景随播放暂停而停止。SDK 按需生成并缓存当前封面的背景样式，首次生成油画或马赛克目前在主线程进行，切歌及切换样式的耗时应在目标设备验证。
+背景样式：`LIQUID` 封面流动（默认）、`MOSAIC` 圆点马赛克、`OIL` 油画。三者独立于歌词样式；流动背景随播放暂停而停止。SDK 按需生成并缓存当前封面的背景样式，背景图在后台线程生成，新图就绪前保留旧背景以避免切歌闪变；切歌及切换样式的耗时仍应在目标设备验证。
 
 对话、海报、钟摆、静谧可拖动浏览歌词，松手 3 秒后自动回到播放行；对话只显示已经出现的歌词。倾斜不支持拖动。可设置 `lyricsView.manualScrollEnabled = false` 关闭浏览；浏览不会 seek，也没有内置点击歌词跳转回调。
 
@@ -176,3 +176,14 @@ lyricsView.setLyrics(emptyList()) // 确认无歌词时
 演示 APK 位于 `demo/build/outputs/apk/debug/`，使用模拟播放时间，不播放音频。设置中可选择歌词、背景、无歌词封面样式，并通过“无歌词预览”和“有歌曲封面”检查空状态。
 
 上线前请在目标机型验证：长歌词及英文换行、切歌和异步加载、暂停/缓冲/seek、手机与平板横竖屏、系统栏避让、无歌词和无封面，以及各背景下的帧率和内存。当前无障碍体验及所有设备兼容性仍需按业务场景验证。
+
+## 9. 粒子效果与整句高亮
+
+```kotlin
+lyricsView.particleMode = ParticleMode.SUBTLE // OFF、SUBTLE、IMMERSIVE
+lyricsView.lineHighlightEnabled = true
+```
+
+粒子绘制在歌词组合的后方，使用固定数量的原生 Canvas 粒子并复用对象。默认 `SUBTLE` 为 32 个粒子，`IMMERSIVE` 为 64 个粒子，`OFF` 关闭。粒子随播放时间变化，暂停时冻结；宿主可在低端设备上关闭或使用轻量档。
+
+`lineHighlightEnabled` 默认为 `false`，沿用各样式的逐字或逐词效果；设为 `true` 后，当前歌词会立即整句高亮。

@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,6 +35,7 @@ import com.beeze.music.ui.theme.BeezeColors
 import com.beeze.music.ui.theme.BeezeType
 import com.syncedlyrics.sdk.BackgroundStyle
 import com.syncedlyrics.sdk.LyricStyle
+import com.syncedlyrics.sdk.ParticleMode
 import com.syncedlyrics.sdk.SyncedLyricsView
 
 /** 与播放列表共用主题色底部弹层、圆角、拖拽把手和 75% 高度。 */
@@ -43,6 +45,8 @@ fun LyricEffectsSheet(lyricView: SyncedLyricsView, onDismiss: () -> Unit) {
     val context = LocalContext.current
     var selectedLyric by remember { mutableStateOf(LyricThemes.current(context)) }
     var selectedBackground by remember { mutableStateOf(LyricThemes.currentBackground(context)) }
+    var selectedParticle by remember { mutableStateOf(LyricThemes.currentParticle(context)) }
+    var lineHighlightEnabled by remember { mutableStateOf(LyricThemes.lineHighlightEnabled(context)) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -77,6 +81,29 @@ fun LyricEffectsSheet(lyricView: SyncedLyricsView, onDismiss: () -> Unit) {
                         lyricView.lyricStyle = mode
                     },
                 )
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(BeezeColors.SurfaceSoft)
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        tr(R.string.line_highlight),
+                        modifier = Modifier.weight(1f),
+                        style = BeezeType.bodySm,
+                        color = BeezeColors.Body,
+                    )
+                    Switch(
+                        checked = lineHighlightEnabled,
+                        onCheckedChange = { enabled ->
+                            lineHighlightEnabled = enabled
+                            LyricThemes.setLineHighlightEnabled(context, enabled)
+                            lyricView.lineHighlightEnabled = enabled
+                        },
+                    )
+                }
                 Spacer(Modifier.height(28.dp))
                 Text(tr(R.string.background_effects), style = BeezeType.bodySm.copy(fontWeight = FontWeight.Medium), color = BeezeColors.Muted)
                 Spacer(Modifier.height(12.dp))
@@ -87,6 +114,18 @@ fun LyricEffectsSheet(lyricView: SyncedLyricsView, onDismiss: () -> Unit) {
                         selectedBackground = mode
                         LyricThemes.selectBackground(context, mode)
                         lyricView.backgroundStyle = mode
+                    },
+                )
+                Spacer(Modifier.height(28.dp))
+                Text(tr(R.string.particle_effects), style = BeezeType.bodySm.copy(fontWeight = FontWeight.Medium), color = BeezeColors.Muted)
+                Spacer(Modifier.height(12.dp))
+                EffectGrid(
+                    options = LyricThemes.particles,
+                    selected = selectedParticle,
+                    onSelect = { mode ->
+                        selectedParticle = mode
+                        LyricThemes.selectParticle(context, mode)
+                        lyricView.particleMode = mode
                     },
                 )
                 Spacer(Modifier.height(24.dp))
@@ -113,6 +152,7 @@ private fun <T> EffectGrid(options: List<T>, selected: T, onSelect: (T) -> Unit)
                             when (option) {
                                 is LyricStyle -> lyricStyleLabel(option)
                                 is BackgroundStyle -> backgroundStyleLabel(option)
+                                is ParticleMode -> particleModeLabel(option)
                                 else -> option.name
                             },
                             style = BeezeType.bodySm.copy(fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal),

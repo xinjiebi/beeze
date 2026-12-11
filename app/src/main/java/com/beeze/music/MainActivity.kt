@@ -246,6 +246,8 @@ fun BeezeApp(viewModel: PlayerViewModel, darkTheme: Boolean, launchPending: Bool
         SyncedLyricsView(context.applicationContext).apply {
             lyricStyle = LyricThemes.current(context)
             backgroundStyle = LyricThemes.currentBackground(context)
+            particleMode = LyricThemes.currentParticle(context)
+            lineHighlightEnabled = LyricThemes.lineHighlightEnabled(context)
             emptyLyricsCoverEnabled = false
         }
     }

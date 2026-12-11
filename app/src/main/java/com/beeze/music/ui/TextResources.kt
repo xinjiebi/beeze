@@ -7,6 +7,7 @@ import com.beeze.music.R
 import com.beeze.music.data.SongSortOption
 import com.syncedlyrics.sdk.BackgroundStyle
 import com.syncedlyrics.sdk.LyricStyle
+import com.syncedlyrics.sdk.ParticleMode
 
 @Composable
 fun tr(@StringRes id: Int, vararg args: Any): String = stringResource(id, *args)
@@ -55,5 +56,14 @@ fun backgroundStyleLabel(style: BackgroundStyle): String = tr(
         BackgroundStyle.LIQUID -> R.string.background_liquid
         BackgroundStyle.MOSAIC -> R.string.background_mosaic
         BackgroundStyle.OIL -> R.string.background_oil
+    }
+)
+
+@Composable
+fun particleModeLabel(mode: ParticleMode): String = tr(
+    when (mode) {
+        ParticleMode.OFF -> R.string.particle_off
+        ParticleMode.SUBTLE -> R.string.particle_subtle
+        ParticleMode.IMMERSIVE -> R.string.particle_immersive
     }
 )
